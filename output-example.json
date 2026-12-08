@@ -1,0 +1,9 @@
+{
+  "score": 7,
+  "verdict": "Strong technical match; n8n can be learned in a day. Night hours from Nairobi.",
+  "locationOk": true,
+  "matches": ["React", "TypeScript", "LLM APIs", "Google Cloud", "Python"],
+  "quickLearn": ["n8n", "GitHub Actions"],
+  "gaps": ["AWS"],
+  "redFlags": ["US business hours"]
+}

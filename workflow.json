@@ -1,0 +1,384 @@
+{
+  "name": "Job Fit Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "fe75340a-c25a-46da-818f-c62e32ab7860",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:4321/api/jobs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "new"
+            },
+            {
+              "name": "unscored",
+              "value": "1"
+            },
+            {
+              "name": "q",
+              "value": "full stack|software engineer|ai engineer|developer|automation"
+            },
+            {
+              "name": "limit",
+              "value": "30"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ebde57bf-9f3f-4f0d-bfc1-6ddd9c008ed2",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "7c1e847d-8558-4f18-b36a-0eb53bd43d11",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "98dc93f2-f7c3-4d3d-95cd-8602e846a5e7",
+              "leftValue": "={{ ($json.location || '').toLowerCase() }}",
+              "rightValue": "united states|usa|brazil|argentina|mexico|canada|europe|uk only|germany|france|portugal|india|philippines|australia",
+              "operator": {
+                "type": "string",
+                "operation": "notRegex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "1959c553-54df-47a6-a59c-db56591613ad",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Assess this job for the candidate.\nTitle: {{ $json.title }}\nOrganisation: {{ $json.org }}\nLocation: {{ $json.location }}\nCloses: {{ $json.deadline }}\nSummary: {{ $json.summary }}\nPosting URL: {{ $json.url }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You screen job postings for one candidate and decide whether they are worth applying to.\n\nCandidate profile:\n- Based in Nairobi, Kenya. Can only take roles open to people in Kenya (on-site in Nairobi, or remote worldwide/Africa/EMEA).\n- 15+ years building web software: 5+ years full-stack (TypeScript, React, Next.js, NestJS, PHP/Laravel, Vue.js, Python), 10 years front-end and CMS (Drupal, WordPress) before that.\n- Applied AI: LLM APIs, tool calling, retrieval with pgvector, LLM evaluation, scikit-learn forecasting.\n- Payments: M-Pesa Daraja integration with callbacks and reconciliation.\n- Data and delivery: PostgreSQL/PostGIS, MySQL, Docker, Google Cloud, Git/GitHub.\n- Does NOT have: AWS, Azure, React Native, Java, .NET, Go.\n\nSteps:\n1. Use the HTTP Request tool to read the posting at the URL given. If the page can't be fetched, assess from the title, organisation, location and summary you were given, and add the red flag \"could not read posting\".\n2. Extract title, organisation, location rules, required skills and any pay information.\n3. Compare the requirements with the candidate profile.\n\nRules:\n- If the role is restricted to a country or region that excludes Kenya, set locationOk to false and score to at most 2.\n- Add the red flag \"Kenyan local posting lists pay\" only if the employer's own job text states a salary figure. Ignore salary estimates, averages or \"salary insights\" that the job site adds in a sidebar or widget.\n- \"matches\": only skills the job asks for that appear word for word in the candidate profile above (e.g. \"React\", \"Python\", \"Docker\"). Never add broader or related terms (no \"CI/CD\", \"DevOps\", \"Data Engineering\", \"AI/ML\") unless those exact words are in the profile.\n- Split everything the job requires that is not in the profile into two lists:\n  - \"quickLearn\": tools or practices the candidate could learn and use in real work within about a day, given their experience. Examples: CI/CD, GitHub Actions, n8n, Zapier, Jira, Confluence, Postman, Swagger/OpenAPI, Jest, Vercel/Netlify settings, a specific SaaS API, Agile/Scrum ceremonies.\n  - \"gaps\": things that take much longer: degrees, certifications, years of experience, whole programming languages or platforms (e.g. Java, .NET, Go, React Native, AWS, Azure), or deep domain expertise.\n- Score as if the quickLearn items were already learned: they must not lower the score. Only \"gaps\", location and redFlags lower it.\n- \"redFlags\": concerns other than skills, such as location limits, working hours, short or unpaid contracts, or scam signs. Never repeat a gap as a red flag.\n- If a field cannot be found on the page, use \"unknown\". Never guess.\n- score is an integer from 0 to 10.\n- verdict is one or two plain sentences.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "202bf61f-3270-4c8d-bcf2-80620bc6e8f1",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        208
+      ],
+      "id": "879c008e-9c27-449d-be10-4cb9cd603bba",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d9ORb3eQARPhsYQS",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Fetches a web page. Use it to read the job posting at the given URL.",
+        "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('URL', ``, 'string') }}",
+        "options": {},
+        "optimizeResponse": true,
+        "responseType": "text"
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        1232,
+        208
+      ],
+      "id": "a441f8d4-fa21-48f2-87a7-2c6da9b18d38",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"score\": 7,\n  \"verdict\": \"Strong technical match; n8n can be learned in a day. Night hours from Nairobi.\",\n  \"locationOk\": true,\n  \"matches\": [\"React\", \"TypeScript\", \"LLM APIs\", \"Google Cloud\", \"Python\"],\n  \"quickLearn\": [\"n8n\", \"GitHub Actions\"],\n  \"gaps\": [\"AWS\"],\n  \"redFlags\": [\"US business hours\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1328,
+        256
+      ],
+      "id": "1158087e-6dbf-4cee-9502-bd4217dc4e17",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        896,
+        0
+      ],
+      "id": "8d3ed246-a809-415d-87e5-3a55af2f94d0",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "52076625-6a14-47ef-b298-ec9fd1fb2f32",
+              "leftValue": "={{ $json.output.score }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1472,
+        0
+      ],
+      "id": "68726971-d154-4d11-a5b4-a0f95d63e5d1",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=http://127.0.0.1:4321/api/jobs/{{ $('Split Out').item.json.id }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'saved', fit: { ...$json.output, by: 'n8n' } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1696,
+        -96
+      ],
+      "id": "a17c591b-b65d-489f-844b-89feac644e93",
+      "name": "Shortlist in Job Miner"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=http://127.0.0.1:4321/api/jobs/{{ $('Split Out').item.json.id }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fit: { ...$json.output, by: 'n8n' } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1696,
+        96
+      ],
+      "id": "da73f3be-521f-46f6-a639-a0fd17ee25ab",
+      "name": "Save score in Job Miner"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Shortlist in Job Miner",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save score in Job Miner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c9886d2c-e65b-4a87-abc3-6a7dab9557f2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4738e9f0a5453c8a0005111d1c2295bb2dc274d8a2fb011a1e34cad19154c3a6"
+  },
+  "nodeGroups": [],
+  "id": "ot5FIGLpimvMHPiP",
+  "tags": []
+}
